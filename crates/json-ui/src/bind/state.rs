@@ -100,8 +100,9 @@ pub struct BindState {
 }
 
 /// An opted grid's first window and the host's guarantee about cell paint bounds.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct GridPolicy {
+    pub(super) prototype: Option<Arc<ResolvedControl>>,
     initial: usize,
     clipped: bool,
     margin_cells: Option<usize>,
@@ -327,7 +328,7 @@ impl BindState {
     /// Selects the first materialized window for a grid whose host knows an appropriate warmup
     /// budget. Binding still stops at the shared node limit.
     pub fn virtualize_grid_with_window(&mut self, collection: &str, initial: usize) {
-        self.set_grid_policy(collection, initial, false, None);
+        self.set_grid_policy(collection, initial, false, None, None);
     }
 
     /// Selects a warmup window for cells whose descendants paint at most `margin_cells` cell
@@ -338,12 +339,29 @@ impl BindState {
         initial: usize,
         margin_cells: usize,
     ) {
-        self.set_grid_policy(collection, initial, margin_cells == 0, Some(margin_cells));
+        self.set_grid_policy(
+            collection,
+            initial,
+            margin_cells == 0,
+            Some(margin_cells),
+            None,
+        );
     }
 
     /// Opts in host-admitted tiles whose descendants cannot paint outside their cell rectangle.
     pub fn virtualize_clipped_grid(&mut self, collection: &str, initial: usize) {
-        self.set_grid_policy(collection, initial, true, Some(0));
+        self.set_grid_policy(collection, initial, true, Some(0), None);
+    }
+
+    /// Window only grids whose resolved cell retains the admitted prototype's geometry and
+    /// bindings. Keep the full viewport margin for packs that restyle its images.
+    pub fn virtualize_grid_reskins(
+        &mut self,
+        collection: &str,
+        initial: usize,
+        prototype: ResolvedControl,
+    ) {
+        self.set_grid_policy(collection, initial, false, None, Some(Arc::new(prototype)));
     }
 
     /// Invalidates placeholder geometry when the owning host changes its grid guarantee.
@@ -353,8 +371,10 @@ impl BindState {
         initial: usize,
         clipped: bool,
         margin_cells: Option<usize>,
+        prototype: Option<Arc<ResolvedControl>>,
     ) {
         let policy = GridPolicy {
+            prototype,
             initial: initial.max(1),
             clipped,
             margin_cells,

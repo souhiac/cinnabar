@@ -39,6 +39,17 @@ pub(crate) fn screen_binding(virtualize: bool) -> json_ui::BindState {
     binding
 }
 
+/// A pack may replace the surrounding inventory while only reskinning the recipe cells.
+pub(crate) fn pack_binding(baseline: &json_ui::Catalog, context: &Context) -> json_ui::BindState {
+    let mut binding = json_ui::BindState::new();
+    if let Some(cell) =
+        json_ui::resolve(baseline, "crafting.grid_item_for_recipe_book", context).control
+    {
+        binding.virtualize_grid_reskins(COLLECTION, INITIAL_GRID_WINDOW, cell);
+    }
+    binding
+}
+
 /// The heading used where no tab names the list.
 const ALL_ITEMS_LABEL: &str = "craftingScreen.tab.allItems";
 /// Labels of the category tabs, by screen-state tab.

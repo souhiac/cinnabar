@@ -28,6 +28,8 @@ use inventory::inventory_ledger::InventoryTarget;
 /// First UI inventory slot of the personal 2x2 and the workbench 3x3 grids.
 const PERSONAL_CRAFT_SLOT: u8 = 28;
 const WORKBENCH_CRAFT_SLOT: u8 = 32;
+const INVENTORY_SCREEN: &str = json_ui::vanilla::Reference::CraftingInventoryScreen.as_str();
+const CRAFTING_SCREEN: &str = json_ui::vanilla::Reference::CraftingCraftingScreen.as_str();
 mod bindings;
 pub mod bundle_tooltip;
 pub(crate) mod cell_data;
@@ -64,8 +66,8 @@ impl ScreenLayout {
     /// The vanilla screen this layout draws and its title key.
     pub fn screen(self) -> (&'static str, &'static str) {
         match self {
-            Self::Personal { .. } => ("crafting.inventory_screen", "container.crafting"),
-            Self::Workbench { .. } => ("crafting.crafting_screen", "container.crafting"),
+            Self::Personal { .. } => (INVENTORY_SCREEN, "container.crafting"),
+            Self::Workbench { .. } => (CRAFTING_SCREEN, "container.crafting"),
             Self::Station(kind) => (kind.screen, kind.title_key),
             Self::Book => (book_screen::SCREEN, "book.editTitle"),
         }
@@ -639,7 +641,13 @@ impl ScreenCache {
                 measures: json_ui::MeasureCache::default(),
                 measured: None,
                 laid: None,
-                binding: recipe_book::screen_binding(virtualize_recipe_book),
+                binding: if !virtualize_recipe_book
+                    && matches!(reference, INVENTORY_SCREEN | CRAFTING_SCREEN)
+                {
+                    recipe_book::pack_binding(baseline, context)
+                } else {
+                    recipe_book::screen_binding(virtualize_recipe_book)
+                },
                 live: false,
                 factory_inputs: data.has_factory_inputs(),
                 resolutions: json_ui::ResolveCache::default(),

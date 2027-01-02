@@ -1,4 +1,4 @@
-//! Changed recipe templates keep their complete grid; proven base templates virtualize.
+//! Only compatible recipe cells may defer offscreen work.
 
 use std::sync::Arc;
 
@@ -66,6 +66,59 @@ fn unverified_templates_build_every_recipe_cell() {
     // The retained template used for measurement is present in addition to the cell window.
     assert_eq!(built(true), INITIAL_GRID_WINDOW + 1);
     assert!(built(false) >= CELLS);
+}
+
+#[test]
+fn pack_binding_windows_a_reskinned_recipe_grid_but_keeps_shifted_cells() {
+    let mut baseline = json_ui::Catalog::default();
+    baseline.overlay_text(
+        "ui/inventory_screen.json",
+        r#"{
+        "namespace":"crafting",
+        "grid_item_for_recipe_book":{"type":"panel","size":[18,18],"controls":[
+            {"icon":{"type":"image","size":[7,7],"texture":"original"}}
+        ]}
+    }"#,
+    );
+    let ctx = context(Context::desktop());
+    let mut data = DataSource::new();
+    let count = INITIAL_GRID_WINDOW * 2;
+    data.set_collection(COLLECTION, vec![CollectionItem::default(); count]);
+    let data = Arc::new(data);
+    for (offset, expected) in [(0, INITIAL_GRID_WINDOW), (-100, count)] {
+        let mut pack = baseline.clone();
+        pack.overlay_text(
+            "ui/inventory_screen.json",
+            &json!({
+                "namespace":"crafting",
+                "grid":{"type":"grid","grid_dimensions":[1,count],"collection_name":COLLECTION,
+                        "grid_item_template":"crafting.grid_item_for_recipe_book"},
+                "grid_item_for_recipe_book":{"controls":[
+                    {"icon":{"type":"image","size":[7,7],"texture":"custom","offset":[0,offset]}}
+                ]}
+            })
+            .to_string(),
+        );
+        let grid = json_ui::resolve(&pack, "crafting.grid", &ctx)
+            .control
+            .unwrap();
+        let tree = json_ui::bind_incremental(
+            &Arc::new(grid),
+            &data,
+            &json_ui::CatalogLibrary {
+                catalog: &pack,
+                context: &ctx,
+            },
+            &mut pack_binding(&baseline, &ctx),
+        );
+        assert_eq!(
+            tree.children
+                .iter()
+                .filter(|cell| !cell.children.is_empty())
+                .count(),
+            expected + 1
+        );
+    }
 }
 
 #[test]

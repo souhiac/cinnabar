@@ -426,3 +426,56 @@ fn draws_as_built_in_full(library: &Cells, opted: &str, virtualizes: bool) {
         assert_eq!(drawn.scrolls, expected.scrolls);
     }
 }
+
+#[test]
+fn reskinned_cells_keep_scroll_output_and_reject_geometry_or_binding_changes() {
+    let root = screen();
+    let data = items("a");
+    let mut original = (*Cells::new().0).clone();
+    original.children.push(node(
+        "art",
+        "image",
+        json!({"texture":"base","size":[8,8]}),
+        vec![],
+    ));
+    let mut skin = original.clone();
+    let art = &mut skin.children[1];
+    art.properties.insert("texture".into(), json!("pack"));
+    art.properties.insert("alpha".into(), json!(1.0));
+    art.properties.insert("offset".into(), json!([0, 0]));
+    art.children
+        .push(node("empty", "label", json!({"text":"#absent"}), vec![]));
+    let mut shifted = skin.clone();
+    shifted.children[1]
+        .properties
+        .insert("offset".into(), json!([0, -100]));
+    let mut rebound = skin.clone();
+    rebound.children[0]
+        .properties
+        .insert("bindings".into(), json!([]));
+    let mut caption = skin.clone();
+    caption.children[1].children[0]
+        .properties
+        .insert("text".into(), json!("Caption"));
+    for (cell, allowed) in [
+        (skin, true),
+        (shifted, false),
+        (rebound, false),
+        (caption, false),
+    ] {
+        let library = Cells(Arc::new(cell));
+        let mut full = Session::new(None);
+        let mut guarded = Session::new(None);
+        guarded
+            .state
+            .virtualize_grid_reskins("items", 64, original.clone());
+        for scroll in [0.0, 560.0, 250.0, 0.0] {
+            let expected = full.draw(&root, &library, &data, scroll);
+            let actual = guarded.draw(&root, &library, &data, scroll);
+            assert_eq!(actual.built < CELLS, allowed);
+            assert_eq!(actual.nodes, expected.nodes);
+            assert_eq!(actual.hits, expected.hits);
+            assert_eq!(actual.scrolls, expected.scrolls);
+        }
+    }
+}

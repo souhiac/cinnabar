@@ -62,9 +62,17 @@ impl Binder<'_> {
         let initial = self.state.initial_grid_window(collection);
         let clipped = self.state.clips_grid_cells(collection);
         let margin_cells = self.state.grid_cell_margin(collection);
-        let window = (self.state.virtualizes(collection) && count >= initial)
-            .then(|| self.grid_window(scope.parent_key, &resolved, initial, clipped, margin_cells))
-            .flatten();
+        let window = (count >= initial
+            && collection
+                .and_then(|name| self.state.virtual_grids.get(name))
+                .is_some_and(|policy| {
+                    policy
+                        .prototype
+                        .as_deref()
+                        .is_none_or(|base| compatible_cell(&resolved, base))
+                }))
+        .then(|| self.grid_window(scope.parent_key, &resolved, initial, clipped, margin_cells))
+        .flatten();
         let mut cells = Vec::with_capacity(count.min(self.remaining_nodes()).min(RESERVED_CELLS));
         for index in 0..count {
             if !self.can_create() {
@@ -379,4 +387,67 @@ pub(crate) fn grid_template(control: &ResolvedControl) -> Option<ControlRef> {
         .as_ref()
         .map_or("", |base| base.namespace.as_str());
     Some(ControlRef::parse(template, owner))
+}
+
+/// Compare the scoped cell actually being expanded. A pack can use several different
+/// templates for the same collection, including templates produced by factories.
+fn compatible_cell(cell: &ResolvedControl, base: &ResolvedControl) -> bool {
+    if cell.name != base.name
+        || cell.control_type != base.control_type
+        || cell.base != base.base
+        || cell.unresolved_base.is_some()
+        || base.unresolved_base.is_some()
+        || cell.factory.is_some()
+        || base.factory.is_some()
+        || cell.is_grid()
+    {
+        return false;
+    }
+    let image = cell.control_type.as_deref() == Some("image");
+    if cell.properties != base.properties
+        && (!image
+            || !base
+                .properties
+                .keys()
+                .all(|key| cell.properties.contains_key(key))
+            || !cell.properties.iter().all(|(key, value)| {
+                let original = base.properties.get(key);
+                original == Some(value)
+                    || match key.as_str() {
+                        "texture" => {
+                            value.is_string()
+                                && original.is_some_and(Value::is_string)
+                                && cell.properties.get("size").and_then(pixel_pair).is_some()
+                        }
+                        "alpha" => original.is_none() && value.as_f64() == Some(1.0),
+                        "offset" => original.is_none() && pixel_pair(value) == Some([0.0, 0.0]),
+                        _ => false,
+                    }
+            }))
+    {
+        return false;
+    }
+    // A bare property label under an image has no binding to supply its text.
+    if image
+        && base.children.is_empty()
+        && let [label] = cell.children.as_slice()
+    {
+        return label.control_type.as_deref() == Some("label")
+            && label.children.is_empty()
+            && label.factory.is_none()
+            && label.unresolved_base.is_none()
+            && label.base.is_none()
+            && label.properties.len() == 1
+            && label
+                .properties
+                .get("text")
+                .and_then(Value::as_str)
+                .is_some_and(|text| text.starts_with('#') && !text.contains(char::is_whitespace));
+    }
+    cell.children.len() == base.children.len()
+        && cell
+            .children
+            .iter()
+            .zip(&base.children)
+            .all(|(child, original)| compatible_cell(child, original))
 }

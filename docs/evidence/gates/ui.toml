@@ -157,6 +157,14 @@ open = ["open gap ui-loom-previews"]
 
 # Pack-driven UI
 [[gap]]
+id = "ui-reskinned-recipe-grid"
+kind = "unverified"
+gate = "P5.1-UI"
+paths = ["crates/ui-screens/src/recipe_book.rs", "crates/json-ui/src/bind/grid.rs"]
+summary = "Reskinned recipe grids lack matched retail captures and hardware frame timings during creative and survival scrolling."
+closes_when = "Compare both screens with the same pack and catalogue on retail and Cinnabar."
+
+[[gap]]
 id = "ui-custom-item-translations"
 kind = "unverified"
 gate = "P5.1-UI"
