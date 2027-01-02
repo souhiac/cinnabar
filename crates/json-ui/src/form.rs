@@ -343,6 +343,15 @@ fn long_form_source(data: &mut DataSource, form: &ActionForm) {
         Binding::FormButtonContents.as_str(),
         Scalar::Json(serde_json::Value::Array(contents)),
     );
+    // Fixed slots beyond the last button still query their text to decide visibility.
+    data.set_collection_defaults(
+        "form_buttons",
+        [(
+            Binding::FormButtonText.as_str().to_owned(),
+            Scalar::Text(String::new()),
+        )]
+        .into(),
+    );
     data.set_collection("form_buttons", items);
 }
 

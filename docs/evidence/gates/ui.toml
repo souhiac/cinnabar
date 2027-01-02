@@ -988,3 +988,11 @@ gate = "P5.8-SETTINGS"
 paths = ["crates/client-ui/src/ui_runtime/presentation/menu_artwork.rs"]
 summary = "The four-atlas artwork budget is provisional, without route-cycle, decode latency or memory captures."
 closes_when = "Captures set the budget."
+
+[[gap]]
+id = "ui-fixed-form-button-text"
+kind = "unverified"
+gate = "P5.1-UI"
+paths = ["crates/json-ui/src/form.rs"]
+summary = "Fixed form slots beyond the last button answer empty text pending a matched retail capture."
+closes_when = "Compare populated, blank and missing slots with retail."

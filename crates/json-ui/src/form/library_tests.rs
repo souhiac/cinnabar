@@ -109,3 +109,51 @@ fn a_poisoned_factory_cache_keeps_the_resolution_cap() {
         .unwrap();
     assert_eq!(count(&resolved), 5);
 }
+
+#[test]
+fn fixed_form_cells_hide_missing_and_empty_buttons_without_shifting_indices() {
+    let mut catalog = Catalog::default();
+    catalog.overlay_text("ui/menu.json", r##"{
+        "namespace":"menu",
+        "grid":{"type":"collection_panel","collection_name":"form_buttons","controls":[
+            {"a@menu.cell":{"collection_index":0}},
+            {"b@menu.cell":{"collection_index":1}},
+            {"c@menu.cell":{"collection_index":2}},
+            {"d@menu.cell":{"collection_index":3}}
+        ]},
+        "cell":{"type":"panel","bindings":[
+            {"binding_type":"collection","binding_collection_name":"form_buttons","binding_name":"#form_button_text"},
+            {"binding_type":"view","source_property_name":"(not (#form_button_text = ''))","target_property_name":"#visible"}
+        ]}
+    }"##);
+    let context = Context::desktop();
+    let grid = crate::resolve(&catalog, "menu.grid", &context)
+        .control
+        .unwrap();
+    let model = FormModel::Action(ActionForm {
+        elements: ["First", "", "Third"]
+            .map(|text| {
+                ActionElement::Button(FormButton {
+                    text: text.into(),
+                    image: None,
+                })
+            })
+            .into(),
+        ..Default::default()
+    });
+    let data = form_data_source(&model, &context);
+    let bound = crate::bind(
+        &grid,
+        &data,
+        &CatalogLibrary {
+            catalog: &catalog,
+            context: &context,
+        },
+    );
+    let visible: Vec<_> = bound
+        .children
+        .iter()
+        .map(|cell| cell.properties.get("visible") != Some(&json!(false)))
+        .collect();
+    assert_eq!(visible, [true, false, true, false]);
+}
